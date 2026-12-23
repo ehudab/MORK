@@ -30,6 +30,8 @@ use eval::EvalScope;
 use eval_ffi::{ExprSink, ExprSource};
 use mork_expr::macros::SerializableExpr;
 use crate::{expr, pure};
+use crate::helper_ext;
+use mm2_stdlib;
 use crate::space::ACT_PATH;
 
 #[derive(Eq, PartialEq, Debug)]
@@ -1089,6 +1091,8 @@ impl Sink for PureSink {
     fn new(e: Expr) -> Self {
         let mut scope = EvalScope::new();
         pure::register(&mut scope);
+        helper_ext::register(&mut scope);
+        mm2_stdlib::register(&mut scope);
         PureSink { e, unique: PathMap::new(), scope }
     }
     fn request(&self) ->  impl Iterator<Item=WriteResourceRequest> {
@@ -1222,7 +1226,7 @@ impl Sink for Z3Sink {
 }
 
 
-pub enum ASink { AddSink(AddSink), RemoveSink(RemoveSink), HeadSink(HeadTailSink<true>), TailSink(HeadTailSink<false>), CountSink(CountSink), HashSink(HashSink), SumSink(SumSink), AndSink(AndSink), ACTSink(ACTSink),
+pub enum ASink { AddSink(AddSink), RemoveSink(RemoveSink), HeadSink(HeadTailSink<true>), TailSink(HeadTailSink<false>), CountSink(CountSink), FastCountSink(helper_ext::FastCountSink), CountMinSink(helper_ext::CountMinSink), HashSink(HashSink), SumSink(SumSink), AndSink(AndSink), ACTSink(ACTSink),
     #[cfg(feature = "wasm")]
     WASMSink(WASMSink),
     #[cfg(feature = "grounding")]
@@ -1242,6 +1246,23 @@ impl ASink {
     pub fn compat(e: Expr) -> Self {
         ASink::CompatSink(CompatSink::new(e))
     }
+
+    // MM2-HELPER-FAST-COUNT-BEGIN
+    pub(crate) fn can_skip_render(&self) -> bool {
+        matches!(self, ASink::FastCountSink(s) if s.can_skip_render())
+    }
+
+    pub(crate) fn skip_rendered_match(&mut self) {
+        if let ASink::FastCountSink(s) = self {
+            s.skip_rendered_match();
+        } else {
+            unreachable!("only count-fast can skip template rendering");
+        }
+    }
+    pub(crate) fn saturated(&self) -> bool {
+        matches!(self, ASink::CountMinSink(s) if s.saturated())
+    }
+    // MM2-HELPER-FAST-COUNT-END
 }
 
 impl Sink for ASink {
@@ -1263,6 +1284,12 @@ impl Sink for ASink {
         } else if unsafe { *e.ptr == item_byte(Tag::Arity(4)) && *e.ptr.offset(1) == item_byte(Tag::SymbolSize(5)) &&
             *e.ptr.offset(2) == b'c' && *e.ptr.offset(3) == b'o' && *e.ptr.offset(4) == b'u' && *e.ptr.offset(5) == b'n' && *e.ptr.offset(6) == b't' } {
             ASink::CountSink(CountSink::new(e))
+        } else if unsafe { *e.ptr == item_byte(Tag::Arity(3)) && *e.ptr.offset(1) == item_byte(Tag::SymbolSize(10)) &&
+            std::slice::from_raw_parts(e.ptr.offset(2), 10) == b"count-fast" } {
+            ASink::FastCountSink(helper_ext::FastCountSink::new(e))
+        } else if unsafe { *e.ptr == item_byte(Tag::Arity(5)) && *e.ptr.offset(1) == item_byte(Tag::SymbolSize(9)) &&
+            std::slice::from_raw_parts(e.ptr.offset(2), 9) == b"count-min" } {
+            ASink::CountMinSink(helper_ext::CountMinSink::new(e))
         } else if unsafe { *e.ptr == item_byte(Tag::Arity(4)) && *e.ptr.offset(1) == item_byte(Tag::SymbolSize(4)) &&
             *e.ptr.offset(2) == b'h' && *e.ptr.offset(3) == b'a' && *e.ptr.offset(4) == b's' && *e.ptr.offset(5) == b'h' } {
             ASink::HashSink(HashSink::new(e))
@@ -1320,6 +1347,8 @@ impl Sink for ASink {
                 ASink::HeadSink(s) => { for i in s.request().into_iter() { yield i } }
                 ASink::TailSink(s) => { for i in s.request().into_iter() { yield i } }
                 ASink::CountSink(s) => { for i in s.request().into_iter() { yield i } }
+                ASink::FastCountSink(s) => { for i in s.request().into_iter() { yield i } }
+                ASink::CountMinSink(s) => { for i in s.request().into_iter() { yield i } }
                 ASink::HashSink(s) => { for i in s.request().into_iter() { yield i } }
                 ASink::SumSink(s) => { for i in s.request().into_iter() { yield i } }
                 ASink::AndSink(s) => { for i in s.request().into_iter() { yield i } }
@@ -1347,6 +1376,8 @@ impl Sink for ASink {
             ASink::HeadSink(s) => { s.sink(it, path) }
             ASink::TailSink(s) => { s.sink(it, path) }
             ASink::CountSink(s) => { s.sink(it, path) }
+            ASink::FastCountSink(s) => { s.sink(it, path) }
+            ASink::CountMinSink(s) => { s.sink(it, path) }
             ASink::HashSink(s) => { s.sink(it, path) }
             ASink::SumSink(s) => { s.sink(it, path) }
             ASink::AndSink(s) => { s.sink(it, path) }
@@ -1374,6 +1405,8 @@ impl Sink for ASink {
             ASink::HeadSink(s) => { s.finalize(it) }
             ASink::TailSink(s) => { s.finalize(it) }
             ASink::CountSink(s) => { s.finalize(it) }
+            ASink::FastCountSink(s) => { s.finalize(it) }
+            ASink::CountMinSink(s) => { s.finalize(it) }
             ASink::HashSink(s) => { s.finalize(it) }
             ASink::SumSink(s) => { s.finalize(it) }
             ASink::AndSink(s) => { s.finalize(it) }

@@ -10,6 +10,7 @@ mork-frontend = { workspace=true }
 mork-expr = { workspace=true }
 mork-interning = { workspace = true }
 pathmap = { workspace = true, features = ["nightly"] }
+mm2-stdlib = { path = "/home/ehudab/Naod/iCog/count-min/mm2-stdlib" }
 log = { workspace=true }
 env_logger = { workspace=true }
 memmap2 = "0.9.5"
