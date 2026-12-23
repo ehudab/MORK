@@ -1539,6 +1539,12 @@ impl Space {
                     }) else {break 'query true;};
 
                     'writes : for (i, template) in templates.iter().enumerate() {
+                        // MM2-HELPER-FAST-COUNT-BEGIN
+                        if sinks[i].can_skip_render() {
+                            sinks[i].skip_rendered_match();
+                            continue 'writes;
+                        }
+                        // MM2-HELPER-FAST-COUNT-END
                         let wz = unsafe { std::ptr::read(&template_resources[subsumption[i]]) };
 
                         trace!(target: "transform", "{i} template {} @ ({oi} {ni})", serialize(unsafe { template.span().as_ref().unwrap()}));
@@ -1550,6 +1556,11 @@ impl Space {
                         trace!(target: "transform", "U {i} out {:?}", Expr{ ptr: buffer.as_mut_ptr() });
                         sinks[i].sink(std::iter::once(wz), &buffer[..]);
                     }
+                    // MM2-HELPER-FAST-COUNT-BEGIN
+                    if !sinks.is_empty() && sinks.iter().all(|s| s.saturated()) {
+                        break 'query false;
+                    }
+                    // MM2-HELPER-FAST-COUNT-END
                     true
                 }
             }
@@ -1625,6 +1636,12 @@ impl Space {
                     }) else {break 'query true;};
 
                     'writes : for (i, template) in templates.iter().enumerate() {
+                        // MM2-HELPER-FAST-COUNT-BEGIN
+                        if sinks[i].can_skip_render() {
+                            sinks[i].skip_rendered_match();
+                            continue 'writes;
+                        }
+                        // MM2-HELPER-FAST-COUNT-END
                         let wz = unsafe { std::ptr::read(&template_resources[subsumption[i]]) };
 
                         trace!(target: "transform", "{i} template {} @ ({oi} {ni})", serialize(unsafe { template.span().as_ref().unwrap()}));
@@ -1635,6 +1652,11 @@ impl Space {
                         trace!(target: "transform", "U {i} out {:?}", Expr{ ptr: buffer.as_mut_ptr() });
                         sinks[i].sink(std::iter::once(wz), &buffer[..]);
                     }
+                    // MM2-HELPER-FAST-COUNT-BEGIN
+                    if !sinks.is_empty() && sinks.iter().all(|s| s.saturated()) {
+                        break 'query false;
+                    }
+                    // MM2-HELPER-FAST-COUNT-END
                     true
                 }
             }
