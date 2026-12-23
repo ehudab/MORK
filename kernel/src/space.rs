@@ -1539,6 +1539,12 @@ impl Space {
                     }) else {break 'query true;};
 
                     'writes : for (i, template) in templates.iter().enumerate() {
+                        // MM2-HELPER-FAST-COUNT-BEGIN
+                        if sinks[i].can_skip_render() {
+                            sinks[i].skip_rendered_match();
+                            continue 'writes;
+                        }
+                        // MM2-HELPER-FAST-COUNT-END
                         let wz = unsafe { std::ptr::read(&template_resources[subsumption[i]]) };
 
                         trace!(target: "transform", "{i} template {} @ ({oi} {ni})", serialize(unsafe { template.span().as_ref().unwrap()}));
@@ -1625,6 +1631,12 @@ impl Space {
                     }) else {break 'query true;};
 
                     'writes : for (i, template) in templates.iter().enumerate() {
+                        // MM2-HELPER-FAST-COUNT-BEGIN
+                        if sinks[i].can_skip_render() {
+                            sinks[i].skip_rendered_match();
+                            continue 'writes;
+                        }
+                        // MM2-HELPER-FAST-COUNT-END
                         let wz = unsafe { std::ptr::read(&template_resources[subsumption[i]]) };
 
                         trace!(target: "transform", "{i} template {} @ ({oi} {ni})", serialize(unsafe { template.span().as_ref().unwrap()}));
@@ -1689,7 +1701,7 @@ impl Space {
 
             trace!(target: "interpret", "(run, changed) = {:?}", res);
             return Ok(())
-        }, _err => return Err("exec shape (exec <loc> <patterns> <templates>)"))
+        }, _err => return Err("exec shape (exec <loc> <patterns> <templates>)"));
     }
 
     pub fn metta_calculus(&mut self, steps: usize) -> usize {

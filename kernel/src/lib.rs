@@ -8,6 +8,7 @@ pub mod space;
 mod sources;
 mod sinks;
 mod pure;
+mod helper_ext;
 
 pub use sinks::WriteResourceRequest;
 pub use sources::ResourceRequest;
